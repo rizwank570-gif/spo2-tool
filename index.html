@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SPO2 Report Enhancer</title>
+    <title>SPO2 Report Enhancer - Fixed 352px Indent</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Lucide Icons -->
@@ -12,26 +12,69 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
-        input[type="range"] {
-            accent-color: #2563eb;
+        input[type="range"] { accent-color: #2563eb; }
+        .canvas-container::-webkit-scrollbar { height: 6px; width: 6px; }
+        .canvas-container::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        #pdf-workspace { min-width: 800px; }
+        
+        #overlay {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            pointer-events: auto;
+            z-index: 40;
+            transition: box-shadow 0.2s;
         }
-        .canvas-container::-webkit-scrollbar {
-            height: 6px;
-            width: 6px;
+        #overlay-value {
+            position: absolute;
+            display: inline-block;
+            white-space: nowrap;
         }
-        .canvas-container::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 10px;
+
+        /* Alignment Guides */
+        .v-guide {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 1px;
+            border-left: 1px dashed rgba(37, 99, 235, 0.5);
+            pointer-events: none;
+            z-index: 30;
         }
-        #pdf-workspace {
-            min-width: 800px;
+        .h-guide {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 1px;
+            border-top: 1px dashed rgba(239, 68, 68, 0.5);
+            pointer-events: none;
+            z-index: 30;
+        }
+        .measurement-label {
+            position: absolute;
+            background: rgba(37, 99, 235, 0.9);
+            color: white;
+            font-size: 8px;
+            padding: 1px 4px;
+            border-radius: 2px;
+            pointer-events: none;
+            transform: translateY(-100%);
+        }
+        /* Spacing Block for Row consistency */
+        #spacing-block {
+            position: absolute;
+            background: rgba(16, 185, 129, 0.2);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            pointer-events: none;
+            z-index: 29;
         }
     </style>
 </head>
 <body class="bg-slate-50 font-sans text-slate-900 h-screen overflow-hidden flex flex-col">
 
     <!-- Header -->
-    <header class="bg-white border-b border-slate-200 px-4 py-3 flex flex-col sm:flex-row items-center justify-between shadow-sm z-30 shrink-0 gap-3">
+    <header class="bg-white border-b border-slate-200 px-4 py-3 flex flex-col sm:flex-row items-center justify-between shadow-sm z-50 shrink-0 gap-3">
         <div class="flex items-center gap-3 self-start sm:self-auto">
             <div class="bg-blue-600 p-2 rounded text-white shrink-0">
                 <i data-lucide="file-text" size="18"></i>
@@ -39,8 +82,8 @@
             <div>
                 <h1 class="text-base sm:text-lg font-bold leading-none text-slate-800 tracking-tight">Vitals Editor</h1>
                 <p class="text-[9px] text-slate-400 uppercase tracking-widest font-black mt-1 flex items-center gap-2">
-                    <span class="bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">9.70 Offset</span>
-                    HTML Precision Edition
+                    <span class="bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">Fixed Indent: 352px</span>
+                    Page 7 • Bold 10.5pt
                 </p>
             </div>
         </div>
@@ -64,41 +107,67 @@
 
     <div class="flex flex-col lg:flex-row flex-1 overflow-hidden relative">
         <!-- Sidebar -->
-        <aside id="sidebar" class="hidden lg:flex absolute lg:relative z-20 inset-0 lg:inset-auto w-full lg:w-80 bg-white border-r border-slate-200 overflow-y-auto p-5 flex-col gap-5 shrink-0 transition-all">
+        <aside id="sidebar" class="hidden lg:flex absolute lg:relative z-20 inset-0 lg:inset-auto w-full lg:w-80 bg-white border-r border-slate-200 overflow-y-auto p-5 flex flex-col gap-5 shrink-0 transition-all shadow-xl lg:shadow-none">
+            
             <section class="bg-blue-50/50 p-4 rounded-xl border border-blue-100">
-                <h2 class="text-[10px] font-black text-blue-600 uppercase tracking-widest mb-3">Input SPO2 Value</h2>
+                <h2 class="text-[10px] font-black text-blue-600 uppercase tracking-widest mb-3">SPO2 Reading</h2>
                 <div class="flex items-center gap-3">
                     <input type="number" id="spo2-value" value="98" oninput="updateUI()" class="flex-1 p-2 bg-white border border-blue-200 rounded-lg text-lg font-black text-slate-800 outline-none focus:ring-2 focus:ring-blue-500">
                     <span class="text-sm font-bold text-slate-400">%</span>
                 </div>
             </section>
 
-            <section class="space-y-4">
+            <!-- Precision Alignment Tools -->
+            <section class="space-y-3">
                 <h2 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                    <i data-lucide="copy" size="14"></i> Page Assignment
+                    <i data-lucide="layout-grid" size="14"></i> Alignment & Guides
                 </h2>
-                <div class="flex items-center gap-2">
-                    <input type="number" id="target-page" value="7" min="1" oninput="updateUI()" class="flex-1 p-2 bg-slate-50 border rounded-lg text-sm font-bold">
-                    <button onclick="jumpToTargetPage()" class="px-3 py-2 bg-slate-800 text-white text-[10px] font-bold rounded-lg whitespace-nowrap">JUMP TO</button>
+                <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between p-2 bg-slate-50 rounded-lg border border-slate-200">
+                        <span class="text-xs font-semibold text-slate-700">Column Guides (Blue)</span>
+                        <button id="v-grid-toggle" onclick="toggleVGrids()" class="w-10 h-5 bg-slate-300 rounded-full relative transition-colors">
+                            <div id="v-grid-thumb" class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-all"></div>
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-between p-2 bg-slate-50 rounded-lg border border-slate-200">
+                        <span class="text-xs font-semibold text-slate-700">Baseline Guide (Red)</span>
+                        <button id="h-grid-toggle" onclick="toggleHGrids()" class="w-10 h-5 bg-slate-300 rounded-full relative transition-colors">
+                            <div id="h-grid-thumb" class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-all"></div>
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-between p-2 bg-slate-50 rounded-lg border border-slate-200">
+                        <span class="text-xs font-semibold text-slate-700">Spacing Block (Emerald)</span>
+                        <button id="spacing-toggle" onclick="toggleSpacingBlock()" class="w-10 h-5 bg-slate-300 rounded-full relative transition-colors">
+                            <div id="spacing-thumb" class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-all"></div>
+                        </button>
+                    </div>
+                </div>
+                <div id="spacing-controls" class="hidden space-y-2 mt-2 pt-2 border-t border-slate-100">
+                    <label class="text-[10px] font-bold text-slate-500 uppercase">Gap Height (to BMI)</label>
+                    <div class="flex items-center gap-2">
+                        <input type="range" id="spacing-height" min="5" max="100" value="25" oninput="updateUI()" class="flex-1 h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer">
+                        <span id="spacing-display" class="text-[10px] font-bold text-emerald-600 w-8">25px</span>
+                    </div>
                 </div>
             </section>
 
             <section class="space-y-4 border-t border-slate-50 pt-4">
                 <h2 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                    <i data-lucide="align-justify" size="14"></i> Layout Settings
+                    <i data-lucide="type" size="14"></i> Typography
                 </h2>
                 <div class="space-y-3">
                     <div>
-                        <div class="flex justify-between mb-1">
-                            <label class="text-[10px] font-bold text-slate-500 uppercase">Width</label>
-                            <span id="width-display" class="text-xs font-bold text-blue-600">381px</span>
-                        </div>
-                        <input type="range" id="col-width" min="200" max="500" value="381" oninput="updateUI()" class="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer">
+                        <label class="text-[10px] font-bold text-slate-500 block mb-1 uppercase">Font Family</label>
+                        <select id="font-family" onchange="updateUI()" class="w-full p-2 bg-slate-50 border rounded text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none">
+                            <option value="Arial, Helvetica, sans-serif">Helvetica / Arial (Standard)</option>
+                            <option value="'Times New Roman', Times, serif">Times New Roman (Academic)</option>
+                            <option value="'Courier New', Courier, monospace">Courier (Typewriter)</option>
+                        </select>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="text-[10px] font-bold text-slate-500 block mb-1 uppercase">Font Size</label>
-                            <input type="number" id="font-size" step="0.1" value="10.5" oninput="updateUI()" class="w-full p-2 bg-slate-50 border rounded text-xs">
+                            <label class="text-[10px] font-bold text-slate-500 block mb-1 uppercase">Size</label>
+                            <input type="number" id="font-size" step="0.1" value="10.5" oninput="updateUI()" class="w-full p-2 bg-slate-50 border rounded text-xs font-bold">
                         </div>
                         <div>
                             <label class="text-[10px] font-bold text-slate-500 block mb-1 uppercase">Weight</label>
@@ -111,25 +180,50 @@
                 </div>
             </section>
 
-            <section class="mt-auto border-t border-slate-100 pt-5">
-                <h2 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
-                    <i data-lucide="move" size="14"></i> Precision Alignment
+            <section class="space-y-4 border-t border-slate-50 pt-4">
+                <h2 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                    <i data-lucide="align-justify" size="14"></i> Layout Configuration
                 </h2>
+                <div class="space-y-3">
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <label class="text-[10px] font-bold text-slate-500 uppercase">Column Indent</label>
+                            <span id="width-display" class="text-xs font-bold text-blue-600">352px</span>
+                        </div>
+                        <!-- FIXED AT 352 -->
+                        <input type="range" id="col-width" min="200" max="500" value="352" oninput="updateUI()" class="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 block mb-1 uppercase">Target Page</label>
+                        <div class="flex items-center gap-2">
+                            <input type="number" id="target-page" value="7" min="1" oninput="updateUI()" class="flex-1 p-2 bg-slate-50 border rounded text-xs font-bold">
+                            <button onclick="jumpToTargetPage()" class="px-3 py-2 bg-slate-800 text-white text-[10px] font-bold rounded hover:bg-black">JUMP</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="mt-auto border-t border-slate-100 pt-5">
+                <div class="p-3 bg-slate-100 rounded-lg border border-slate-200 flex items-start gap-2 mb-4">
+                    <i data-lucide="keyboard" size="14" class="text-blue-600 shrink-0 mt-0.5"></i>
+                    <p class="text-[9px] text-slate-500 leading-tight font-medium uppercase tracking-tighter">
+                        Arrows to nudge 1px<br>+Shift to nudge 10px
+                    </p>
+                </div>
                 <div class="grid grid-cols-3 gap-2 px-8 lg:px-4">
                     <div></div>
-                    <button onclick="nudge('y', -1)" class="p-3 lg:p-2 bg-slate-50 border border-slate-200 rounded-lg hover:bg-white flex justify-center active:bg-blue-100"><i data-lucide="chevron-up" size="16"></i></button>
+                    <button onclick="nudge('y', -1)" class="p-3 lg:p-2 bg-slate-50 border border-slate-200 rounded-lg hover:bg-white flex justify-center active:bg-blue-100 shadow-sm"><i data-lucide="chevron-up" size="16"></i></button>
                     <div></div>
-                    <button onclick="nudge('x', -1)" class="p-3 lg:p-2 bg-slate-50 border border-slate-200 rounded-lg hover:bg-white flex justify-center active:bg-blue-100"><i data-lucide="chevron-left" size="16"></i></button>
-                    <button onclick="nudge('y', 1)" class="p-3 lg:p-2 bg-slate-50 border border-slate-200 rounded-lg hover:bg-white flex justify-center active:bg-blue-100"><i data-lucide="chevron-down" size="16"></i></button>
-                    <button onclick="nudge('x', 1)" class="p-3 lg:p-2 bg-slate-50 border border-slate-200 rounded-lg hover:bg-white flex justify-center active:bg-blue-100"><i data-lucide="chevron-right" size="16"></i></button>
+                    <button onclick="nudge('x', -1)" class="p-3 lg:p-2 bg-slate-50 border border-slate-200 rounded-lg hover:bg-white flex justify-center active:bg-blue-100 shadow-sm"><i data-lucide="chevron-left" size="16"></i></button>
+                    <button onclick="nudge('y', 1)" class="p-3 lg:p-2 bg-slate-50 border border-slate-200 rounded-lg hover:bg-white flex justify-center active:bg-blue-100 shadow-sm"><i data-lucide="chevron-down" size="16"></i></button>
+                    <button onclick="nudge('x', 1)" class="p-3 lg:p-2 bg-slate-50 border border-slate-200 rounded-lg hover:bg-white flex justify-center active:bg-blue-100 shadow-sm"><i data-lucide="chevron-right" size="16"></i></button>
                 </div>
-                <button onclick="toggleSidebar()" class="lg:hidden w-full mt-6 py-3 bg-blue-600 text-white rounded-xl font-bold text-sm shadow-lg shadow-blue-100">Apply & View</button>
             </section>
         </aside>
 
         <!-- Main Content -->
         <main class="flex-1 bg-slate-200 overflow-auto p-4 sm:p-8 flex flex-col items-center relative shadow-inner canvas-container">
-            <div id="pagination" class="hidden bg-white/95 backdrop-blur px-5 py-2 rounded-full shadow-lg flex items-center gap-6 text-[10px] sm:text-xs font-black border border-slate-200 sticky top-0 z-10 text-slate-600 tracking-widest mb-4">
+            <div id="pagination" class="hidden bg-white/95 backdrop-blur px-5 py-2 rounded-full shadow-lg flex items-center gap-6 text-[10px] sm:text-xs font-black border border-slate-200 sticky top-0 z-40 text-slate-600 tracking-widest mb-4">
                 <button onclick="changePage(-1)" class="hover:text-blue-600"><i data-lucide="chevron-left" size="16"></i></button>
                 <span id="page-display" class="uppercase text-slate-400 whitespace-nowrap text-center min-w-[100px]">PAGE 1 / 1</span>
                 <button onclick="changePage(1)" class="hover:text-blue-600"><i data-lucide="chevron-right" size="16"></i></button>
@@ -138,11 +232,22 @@
             <div id="workspace-container" class="relative hidden">
                 <div id="pdf-workspace" class="relative bg-white shadow-2xl ring-1 ring-black/5 touch-none overflow-hidden">
                     <canvas id="pdf-canvas" class="block w-full"></canvas>
-                    <div id="overlay" class="absolute z-20 select-none flex justify-between items-center px-1 cursor-move ring-blue-500/30 transition-shadow">
-                        <span>SPO2</span>
+                    
+                    <!-- Vertical Guides (Blue) -->
+                    <div id="guide-v-left" class="v-guide hidden"><span class="measurement-label">LABEL X</span></div>
+                    <div id="guide-v-right" class="v-guide hidden"><span class="measurement-label">VALUE X</span></div>
+                    
+                    <!-- Horizontal Guide (Red) -->
+                    <div id="guide-h-row" class="h-guide hidden"><span class="measurement-label" style="background: #ef4444; left: 10px;">BASELINE</span></div>
+
+                    <!-- Spacing Measurement Block -->
+                    <div id="spacing-block" class="hidden"></div>
+
+                    <!-- Draggable Overlay -->
+                    <div id="overlay" class="absolute select-none cursor-move rounded hover:ring-2 hover:ring-blue-400">
+                        <span id="overlay-label">SPO2</span>
                         <span id="overlay-value">98 %</span>
                     </div>
-                    <div id="guide-line" class="hidden absolute left-0 right-0 h-[0.5px] bg-blue-500/40 pointer-events-none"></div>
                 </div>
             </div>
 
@@ -151,12 +256,12 @@
                 <div class="bg-white p-8 sm:p-12 rounded-[2rem] shadow-2xl flex flex-col items-center gap-6 border border-white/50 max-w-sm">
                     <div class="bg-blue-50 p-6 rounded-full"><i data-lucide="file-text" size="40" class="text-blue-600"></i></div>
                     <div class="text-center px-4">
-                        <p class="text-xl font-black text-slate-800 tracking-tighter uppercase leading-none">Vitals Editor</p>
+                        <p class="text-xl font-black text-slate-800 tracking-tighter uppercase leading-none">Vitals Precision Editor</p>
                         <p class="text-xs text-slate-400 mt-2 font-medium leading-relaxed">
-                            Upload your 7-page report. Defaulting to <strong>381px Wide</strong> on <strong>Page 7</strong> with <strong>Bold</strong> text.
+                            Fixed Indent: <strong>352px</strong>.<br/>Default: <strong>Page 7</strong> after BMI.
                         </p>
                     </div>
-                    <button onclick="document.getElementById('file-input').click()" class="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-xs tracking-widest hover:bg-black shadow-xl active:scale-95 transition-all">
+                    <button onclick="document.getElementById('file-input').click()" class="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-sm tracking-widest hover:bg-black shadow-xl active:scale-95 transition-all">
                         OPEN MEDICAL REPORT
                     </button>
                 </div>
@@ -166,14 +271,13 @@
             <div id="loader" class="hidden absolute inset-0 bg-slate-900/10 backdrop-blur-[4px] z-50 flex items-center justify-center">
                 <div class="bg-white p-8 rounded-3xl shadow-2xl border border-slate-200 flex flex-col items-center gap-4">
                     <div class="animate-spin text-blue-600"><i data-lucide="refresh-cw" size="40"></i></div>
-                    <span class="font-black text-slate-800 uppercase tracking-widest text-[9px]">Rendering PDF...</span>
+                    <span class="font-black text-slate-800 uppercase tracking-widest text-[9px]">Processing PDF...</span>
                 </div>
             </div>
         </main>
     </div>
 
     <script>
-        // State
         let pdfDoc = null;
         let currentPage = 1;
         let totalPages = 0;
@@ -181,51 +285,70 @@
         let overlayX = 142;
         let overlayY = 553;
         let overlayPage = 7;
-        let columnWidth = 381;
+        let columnWidth = 352; // UPDATED DEFAULT TO 352
         let fontSize = 10.5;
         let fontWeight = "bold";
+        let fontFamily = "Arial, Helvetica, sans-serif";
+        
+        let vGridsVisible = false;
+        let hGridsVisible = false;
+        let spacingBlockVisible = false;
         let isDragging = false;
         let fileName = "";
 
-        // Initialize PDF.js
         window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
 
-        // DOM Elements
         const canvas = document.getElementById('pdf-canvas');
         const ctx = canvas.getContext('2d');
         const overlay = document.getElementById('overlay');
         const overlayValueSpan = document.getElementById('overlay-value');
 
         function toggleSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            const menuIcon = document.getElementById('menu-icon');
-            sidebar.classList.toggle('hidden');
-            // Refresh icons if needed
+            document.getElementById('sidebar').classList.toggle('hidden');
             lucide.createIcons();
+        }
+
+        function toggleVGrids() {
+            vGridsVisible = !vGridsVisible;
+            document.getElementById('v-grid-toggle').classList.toggle('bg-blue-600', vGridsVisible);
+            document.getElementById('v-grid-toggle').classList.toggle('bg-slate-300', !vGridsVisible);
+            document.getElementById('v-grid-thumb').style.left = vGridsVisible ? '1.4rem' : '0.125rem';
+            updateUI();
+        }
+
+        function toggleHGrids() {
+            hGridsVisible = !hGridsVisible;
+            document.getElementById('h-grid-toggle').classList.toggle('bg-red-500', hGridsVisible);
+            document.getElementById('h-grid-toggle').classList.toggle('bg-slate-300', !hGridsVisible);
+            document.getElementById('h-grid-thumb').style.left = hGridsVisible ? '1.4rem' : '0.125rem';
+            updateUI();
+        }
+
+        function toggleSpacingBlock() {
+            spacingBlockVisible = !spacingBlockVisible;
+            document.getElementById('spacing-toggle').classList.toggle('bg-emerald-500', spacingBlockVisible);
+            document.getElementById('spacing-toggle').classList.toggle('bg-slate-300', !spacingBlockVisible);
+            document.getElementById('spacing-thumb').style.left = spacingBlockVisible ? '1.4rem' : '0.125rem';
+            document.getElementById('spacing-controls').classList.toggle('hidden', !spacingBlockVisible);
+            updateUI();
         }
 
         async function handleFileUpload(event) {
             const file = event.target.files[0];
             if (!file || file.type !== 'application/pdf') return;
-
             fileName = file.name;
             showLoader(true);
-
             try {
                 const arrayBuffer = await file.arrayBuffer();
                 pdfDoc = await pdfjsLib.getDocument(arrayBuffer).promise;
                 totalPages = pdfDoc.numPages;
-                
                 overlayPage = totalPages >= 7 ? 7 : 1;
                 document.getElementById('target-page').value = overlayPage;
                 currentPage = overlayPage;
-
                 document.getElementById('placeholder').classList.add('hidden');
                 document.getElementById('workspace-container').classList.remove('hidden');
-                document.getElementById('pagination').classList.remove('flex'); // It's hidden/flex
                 document.getElementById('pagination').style.display = 'flex';
                 document.getElementById('download-btn').disabled = false;
-
                 await renderPage(currentPage);
             } catch (err) {
                 console.error("PDF Load Error:", err);
@@ -235,43 +358,71 @@
         }
 
         async function renderPage(pageNum) {
+            if (!pdfDoc || pageNum < 1 || pageNum > totalPages) return;
             showLoader(true);
-            const page = await pdfDoc.getPage(pageNum);
-            const viewport = page.getViewport({ scale: 2.0 });
-            canvas.height = viewport.height;
-            canvas.width = viewport.width;
-
-            await page.render({ canvasContext: ctx, viewport }).promise;
-            
-            updateUI();
-            showLoader(false);
+            try {
+                const page = await pdfDoc.getPage(pageNum);
+                const viewport = page.getViewport({ scale: 2.0 });
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                await page.render({ canvasContext: ctx, viewport }).promise;
+                updateUI();
+            } finally {
+                showLoader(false);
+            }
         }
 
         function updateUI() {
-            // Sync values from sidebar
             spo2Value = document.getElementById('spo2-value').value;
             overlayPage = parseInt(document.getElementById('target-page').value) || 1;
             columnWidth = parseInt(document.getElementById('col-width').value);
             fontSize = parseFloat(document.getElementById('font-size').value);
             fontWeight = document.getElementById('font-weight').value;
+            fontFamily = document.getElementById('font-family').value;
+            const sHeight = parseInt(document.getElementById('spacing-height').value);
 
-            // Update displays
             document.getElementById('page-display').innerText = `PAGE ${currentPage} / ${totalPages}`;
             document.getElementById('width-display').innerText = `${columnWidth}px`;
+            document.getElementById('spacing-display').innerText = `${sHeight}px`;
             overlayValueSpan.innerText = `${spo2Value} %`;
 
-            // Update overlay styling
             if (currentPage === overlayPage) {
-                overlay.style.display = 'flex';
+                overlay.style.display = 'block';
                 overlay.style.left = `${overlayX}px`;
                 overlay.style.top = `${overlayY}px`;
-                overlay.style.width = `${columnWidth}px`;
                 overlay.style.fontSize = `${fontSize}px`;
                 overlay.style.fontWeight = fontWeight;
+                overlay.style.fontFamily = fontFamily;
                 overlay.style.color = '#1d1d1f';
-                overlay.style.fontFamily = 'Arial, Helvetica, sans-serif';
+                overlayValueSpan.style.left = `${columnWidth}px`;
+                
+                const guideVLeft = document.getElementById('guide-v-left');
+                const guideVRight = document.getElementById('guide-v-right');
+                guideVLeft.style.left = `${overlayX}px`;
+                guideVRight.style.left = `${overlayX + columnWidth}px`;
+                guideVLeft.classList.toggle('hidden', !vGridsVisible && !isDragging);
+                guideVRight.classList.toggle('hidden', !vGridsVisible && !isDragging);
+
+                const guideHRow = document.getElementById('guide-h-row');
+                guideHRow.style.top = `${overlayY + fontSize}px`;
+                guideHRow.classList.toggle('hidden', !hGridsVisible && !isDragging);
+
+                const sBlock = document.getElementById('spacing-block');
+                sBlock.style.left = `${overlayX}px`;
+                sBlock.style.width = `${columnWidth + 50}px`;
+                sBlock.style.height = `${sHeight}px`;
+                sBlock.style.top = `${overlayY - sHeight}px`;
+                sBlock.classList.toggle('hidden', !spacingBlockVisible);
+
+                guideVLeft.querySelector('.measurement-label').innerText = `X: ${overlayX}`;
+                guideVRight.querySelector('.measurement-label').innerText = `X: ${overlayX + columnWidth}`;
+                guideHRow.querySelector('.measurement-label').innerText = `Y: ${overlayY}`;
             } else {
                 overlay.style.display = 'none';
+                document.getElementById('guide-v-left').classList.add('hidden');
+                document.getElementById('guide-v-right').classList.add('hidden');
+                document.getElementById('guide-h-row').classList.add('hidden');
+                document.getElementById('spacing-block').classList.add('hidden');
             }
         }
 
@@ -284,8 +435,12 @@
         }
 
         function jumpToTargetPage() {
-            currentPage = overlayPage;
-            renderPage(currentPage);
+            if (!pdfDoc) return;
+            const target = parseInt(document.getElementById('target-page').value) || 1;
+            if (target >= 1 && target <= totalPages) {
+                currentPage = target;
+                renderPage(currentPage);
+            }
         }
 
         function nudge(axis, amount) {
@@ -294,33 +449,42 @@
             updateUI();
         }
 
+        window.addEventListener('keydown', (e) => {
+            if (!pdfDoc || currentPage !== overlayPage) return;
+            if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+            const step = e.shiftKey ? 10 : 1;
+            switch (e.key) {
+                case 'ArrowUp': nudge('y', -step); e.preventDefault(); break;
+                case 'ArrowDown': nudge('y', step); e.preventDefault(); break;
+                case 'ArrowLeft': nudge('x', -step); e.preventDefault(); break;
+                case 'ArrowRight': nudge('x', step); e.preventDefault(); break;
+            }
+        });
+
         function showLoader(show) {
             document.getElementById('loader').classList.toggle('hidden', !show);
         }
 
-        // Dragging Logic
         overlay.addEventListener('mousedown', startDrag);
-        overlay.addEventListener('touchstart', startDrag);
+        overlay.addEventListener('touchstart', (e) => { e.preventDefault(); startDrag(e); });
 
         function startDrag(e) {
             isDragging = true;
-            document.getElementById('guide-line').classList.remove('hidden');
-            overlay.classList.add('opacity-40', 'ring-4');
+            overlay.classList.add('opacity-40');
+            updateUI();
         }
 
         window.addEventListener('mousemove', onDrag);
-        window.addEventListener('touchmove', onDrag);
+        window.addEventListener('touchmove', onDrag, { passive: false });
 
         function onDrag(e) {
             if (!isDragging) return;
             const rect = document.getElementById('pdf-workspace').getBoundingClientRect();
             const clientX = e.touches ? e.touches[0].clientX : e.clientX;
             const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-
-            overlayX = clientX - rect.left - 20;
+            overlayX = clientX - rect.left - 10;
             overlayY = clientY - rect.top - 5;
-            
-            document.getElementById('guide-line').style.top = `${overlayY}px`;
             updateUI();
         }
 
@@ -330,57 +494,61 @@
         function endDrag() {
             if (!isDragging) return;
             isDragging = false;
-            document.getElementById('guide-line').classList.add('hidden');
-            overlay.classList.remove('opacity-40', 'ring-4');
+            overlay.classList.remove('opacity-40');
+            updateUI();
         }
 
         async function downloadFullPDF() {
             if (!pdfDoc) return;
             showLoader(true);
-            
             const btnText = document.getElementById('btn-text');
-            btnText.innerText = "Processing...";
-
+            btnText.innerText = "Generating PDF...";
             const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({ orientation: 'p', unit: 'px', format: 'a4' });
+            let doc = null;
 
-            for (let i = 1; i <= totalPages; i++) {
-                const page = await pdfDoc.getPage(i);
-                const viewport = page.getViewport({ scale: 3.5 }); // High-res
-                const tempCanvas = document.createElement('canvas');
-                tempCanvas.width = viewport.width;
-                tempCanvas.height = viewport.height;
-                const tempCtx = tempCanvas.getContext('2d');
-                await page.render({ canvasContext: tempCtx, viewport }).promise;
+            const finalFileName = fileName ? fileName.replace(/\.pdf$/i, '') + '_spo2.pdf' : 'Report_spo2.pdf';
 
-                if (i === overlayPage) {
-                    const ratio = tempCanvas.width / document.getElementById('pdf-workspace').clientWidth;
-                    const finalX = overlayX * ratio;
-                    const finalY = overlayY * ratio;
-                    const finalColW = columnWidth * ratio;
-                    const finalScale = ratio;
+            try {
+                for (let i = 1; i <= totalPages; i++) {
+                    const page = await pdfDoc.getPage(i);
+                    const viewportOriginal = page.getViewport({ scale: 1.0 });
+                    const pdfWidth = viewportOriginal.width;
+                    const pdfHeight = viewportOriginal.height;
+                    const viewportRender = page.getViewport({ scale: 3.5 });
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = viewportRender.width;
+                    tempCanvas.height = viewportRender.height;
+                    const tempCtx = tempCanvas.getContext('2d');
+                    await page.render({ canvasContext: tempCtx, viewport: viewportRender }).promise;
 
-                    tempCtx.fillStyle = '#1d1d1f';
-                    tempCtx.font = `${fontWeight} ${fontSize * finalScale}px Arial, Helvetica, sans-serif`;
-                    tempCtx.textAlign = "left";
-                    tempCtx.fillText("SPO2", finalX, finalY + (fontSize * finalScale));
-                    tempCtx.textAlign = "right";
-                    tempCtx.fillText(`${spo2Value} %`, finalX + finalColW, finalY + (fontSize * finalScale));
+                    if (i === overlayPage) {
+                        const ratio = tempCanvas.width / document.getElementById('pdf-workspace').clientWidth;
+                        const finalX = overlayX * ratio;
+                        const finalY = overlayY * ratio;
+                        const finalColW = columnWidth * ratio;
+                        const finalScale = ratio;
+                        
+                        tempCtx.fillStyle = '#1d1d1f';
+                        tempCtx.font = `${fontWeight} ${fontSize * finalScale}px ${fontFamily}`;
+                        tempCtx.textAlign = "left";
+                        tempCtx.fillText("SPO2", finalX, finalY + (fontSize * finalScale));
+                        tempCtx.fillText(`${spo2Value} %`, finalX + finalColW, finalY + (fontSize * finalScale));
+                    }
+
+                    if (i === 1) {
+                        doc = new jsPDF({ orientation: pdfWidth > pdfHeight ? 'l' : 'p', unit: 'px', format: [pdfWidth, pdfHeight] });
+                    } else {
+                        doc.addPage([pdfWidth, pdfHeight], pdfWidth > pdfHeight ? 'l' : 'p');
+                    }
+                    const imgData = tempCanvas.toDataURL('image/jpeg', 1.0);
+                    doc.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
                 }
-
-                const imgData = tempCanvas.toDataURL('image/jpeg', 1.0);
-                const pdfWidth = doc.internal.pageSize.getWidth();
-                const pdfHeight = (tempCanvas.height * pdfWidth) / tempCanvas.width;
-                if (i > 1) doc.addPage();
-                doc.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+                doc.save(finalFileName);
+            } finally {
+                btnText.innerText = "Download PDF";
+                showLoader(false);
             }
-
-            doc.save(`Modified_${fileName || 'Report'}.pdf`);
-            btnText.innerText = "Download PDF";
-            showLoader(false);
         }
-
-        // Init icons
         lucide.createIcons();
     </script>
 </body>
